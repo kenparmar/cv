@@ -509,7 +509,6 @@ body.pdf-export .photo-overlay{display:none !important}
       </p>
       <button id="downloadPdfBtn" class="download-btn small-pdf-btn">
         <svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 4h14v-2H5v2z"/></svg> PDF
-        PDF
       </button>
     </div>
 
@@ -729,147 +728,12 @@ document.addEventListener('DOMContentLoaded', function() {
   }, { threshold: 0.1 });
   document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
 
-  // PDF Download functionality - Convert HTML to Canvas Image, then to PDF
+  // PDF Button - Open Google Drive link
   const pdfBtn = document.getElementById('downloadPdfBtn');
   if (pdfBtn) {
-    pdfBtn.addEventListener('click', function() {
-      // Check if libraries are loaded
-      if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
-        alert('PDF libraries are still loading. Please wait a moment and try again.');
-        return;
-      }
-      
-      const element = document.querySelector('.cv-wrapper');
-      const btn = this;
-      
-      // Show loading state
-      btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 4h14v-2H5v2z"/></svg> ...';
-      btn.disabled = true;
-      
-      // Wait for fonts to load, then generate PDF
-      function generatePDF() {
-        // Get element dimensions
-        const contentHeight = element.scrollHeight;
-        const contentWidth = element.scrollWidth;
-        
-        console.log('Content dimensions:', contentWidth, 'x', contentHeight);
-        
-        // A4 dimensions: 210mm x 297mm
-        // Target: 2 A4 pages = 210mm x 594mm
-        const a4WidthMm = 210;
-        const a4HeightMm = 297;
-        const targetHeightMm = a4HeightMm * 2; // 594mm for 2 pages
-        
-        // Convert pixels to mm (1px = 0.264583mm at 96 DPI)
-        const pxToMm = 0.264583;
-        const contentWidthMm = contentWidth * pxToMm;
-        const contentHeightMm = contentHeight * pxToMm;
-        
-        // Calculate scale to fit width to A4 and height to 2 pages
-        const scaleX = a4WidthMm / contentWidthMm;
-        const scaleY = targetHeightMm / contentHeightMm;
-        const scale = Math.min(scaleX, scaleY);
-        
-        console.log('Scale:', scale, 'Content mm:', contentWidthMm, 'x', contentHeightMm);
-        
-        // Use html2canvas to convert HTML to canvas/image
-        html2canvas(element, {
-          scale: 2,
-          useCORS: true,
-          allowTaint: true,
-          logging: false,
-          backgroundColor: '#ffffff', // White background for canvas
-          letterRendering: true,
-          imageTimeout: 30000,
-          width: contentWidth,
-          height: contentHeight,
-          scrollX: 0,
-          scrollY: 0,
-          onclone: function(clonedDoc) {
-            // CRITICAL: Add pdf-export class so CSS fixes apply
-            clonedDoc.body.classList.add('pdf-export');
-            
-            // Make all fade-in elements visible (IntersectionObserver won't fire in clone)
-            clonedDoc.querySelectorAll('.fade-in').forEach(el => {
-              el.classList.add('visible');
-              el.style.opacity = '1';
-              el.style.transform = 'none';
-            });
-            
-            // Hide download button (CSS will also handle this, but explicit is good)
-            const clonedBtn = clonedDoc.querySelector('#downloadPdfBtn');
-            if (clonedBtn) {
-              clonedBtn.style.display = 'none';
-            }
-            
-            // Photo overlay removal is handled by CSS (body.pdf-export .photo-overlay)
-            // But we'll also do it explicitly for safety
-            const photoOverlay = clonedDoc.querySelector('.photo-overlay');
-            if (photoOverlay) {
-              photoOverlay.style.display = 'none';
-            }
-            
-            // Remove page break divs
-            const pageBreaks = clonedDoc.querySelectorAll('.page-break');
-            pageBreaks.forEach(pb => {
-              pb.style.display = 'none';
-            });
-          }
-        }).then(function(canvas) {
-          console.log('Canvas created:', canvas.width, 'x', canvas.height);
-          
-          // Get canvas image data
-          const imgData = canvas.toDataURL('image/jpeg', 0.98);
-          
-          // Calculate PDF dimensions
-          const pdfWidth = a4WidthMm;
-          const pdfHeight = Math.min(contentHeightMm * scale, targetHeightMm);
-          
-          // Create PDF using jsPDF
-          const { jsPDF } = window.jspdf;
-          const pdf = new jsPDF({
-            unit: 'mm',
-            format: [pdfWidth, pdfHeight],
-            orientation: 'portrait',
-            compress: true
-          });
-          
-          // Add white background to entire PDF
-          pdf.setFillColor(255, 255, 255);
-          pdf.rect(0, 0, pdfWidth, pdfHeight, 'F');
-          
-          // Calculate image dimensions in mm
-          const imgWidthMm = contentWidthMm * scale;
-          const imgHeightMm = contentHeightMm * scale;
-          
-          // Center the image horizontally
-          const xOffset = (pdfWidth - imgWidthMm) / 2;
-          
-          console.log('Adding image to PDF:', imgWidthMm, 'x', imgHeightMm, 'at offset', xOffset);
-          
-          // Add the canvas image to PDF
-          pdf.addImage(imgData, 'JPEG', xOffset, 0, imgWidthMm, imgHeightMm, undefined, 'FAST');
-          
-          // Save the PDF
-          pdf.save('Kanesh_Parmar_Senior_Kotlin_Mobile_Engineer_CV.pdf');
-          
-          // Restore button
-          btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 4h14v-2H5v2z"/></svg> PDF';
-          btn.disabled = false;
-        }).catch(function(err) {
-          console.error('PDF generation error:', err);
-          alert('Error generating PDF: ' + err.message + '. Please try again.');
-          btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 4h14v-2H5v2z"/></svg> PDF';
-          btn.disabled = false;
-        });
-      }
-      
-      // Wait for fonts to load
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => generatePDF());
-      } else {
-        setTimeout(generatePDF, 500);
-      }
+    pdfBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      window.open('https://drive.google.com/file/d/1OmzFFrq2gW4wIT_5uEvdPsUyJtuXo1HL/view?usp=sharing', '_blank');
     });
   }
 });
